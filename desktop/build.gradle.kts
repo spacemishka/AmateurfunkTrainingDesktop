@@ -1,3 +1,5 @@
+import java.io.File
+import java.util.zip.ZipFile
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -26,6 +28,17 @@ kotlin {
     }
 }
 
+// The JetBrains publication `org.jetbrains.androidx.lifecycle:lifecycle-common-jvm` is a
+// zero-class jar (klib metadata only). Its file name collides with the class-bearing
+// `androidx.lifecycle:lifecycle-common-jvm` artifact inside the jpackage app directory, so the
+// packaged app aborts at startup with
+//   java.lang.ClassNotFoundException: androidx.lifecycle.LifecycleOwner
+// and the launcher surfaces that as "Failed to launch JVM". Drop the empty publication and take
+// the classes from the AndroidX one.
+configurations.all {
+    exclude(group = "org.jetbrains.androidx.lifecycle", module = "lifecycle-common-jvm")
+}
+
 dependencies {
     implementation(compose.runtime)
     implementation(compose.foundation)
@@ -41,6 +54,8 @@ dependencies {
 
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    // Provides androidx.lifecycle.LifecycleOwner et al. on the JVM (see the exclude above).
+    implementation("androidx.lifecycle:lifecycle-common-jvm:2.11.0")
     implementation("org.jetbrains.androidx.navigation:navigation-compose:2.9.2")
 
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.1")
@@ -77,12 +92,30 @@ val desktopRuntimeModules = listOf(
 // tools/package-windows.ps1 can hand the folder to jpackage. The Compose plugin's jlink image
 // pipeline keeps dropping java.sql (its jdeps detection does not see sqlite-jdbc), so the portable
 // jpackage image is the reliable Windows artifact.
+// JetBrains multiplatform publications of the AndroidX libraries ship klib-metadata jars that
+// contain no .class entries (lifecycle-common-jvm, lifecycle-viewmodel-compose-desktop,
+// runtime-desktop 1.11.0, ...), and several of them share a filename with the class-bearing
+// jar they replace. jpackage copies the whole staging folder, so a stub can win the name
+// collision and the app then dies at startup with ClassNotFoundException / NoClassDefFoundError
+// ("androidx.lifecycle.LifecycleOwner", "...compose.LocalViewModelStoreOwner"). Stage only
+// jars that actually carry classes or natives.
+fun isStorableJar(jar: File): Boolean =
+    ZipFile(jar).use { zip ->
+        zip.entries().asSequence().any {
+            it.name.endsWith(".class") || it.name.endsWith(".dll") ||
+                it.name.endsWith(".so") || it.name.endsWith(".dylib")
+        }
+    }
+
 val stageForJpackage by tasks.registering(Sync::class) {    group = "distribution"
     description = "Collect desktop-1.0.jar and all runtime jars for jpackage"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(tasks.named("jar"))
     from(configurations.runtimeClasspath)
     into(layout.buildDirectory.dir("staging/jpackage"))
+    filesMatching("**/*.jar") {
+        if (!isStorableJar(file)) exclude()
+    }
 }
 
 tasks.matching { it.name == "createRuntimeImage" }.configureEach {

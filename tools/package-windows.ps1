@@ -83,8 +83,10 @@ try {
         $commonArgs += @('--win-menu', '--win-menu-group', 'Amateurfunk Training',
             '--win-shortcut', '--win-shortcut-prompt', '--win-dir-chooser',
             '--win-per-user-install')
+        # --license-file is installer-only: jpackage rejects it for --type app-image
+        # ("Fehler: Option [--license-file] ist nicht gültig mit Typ [app-image]").
+        if (Test-Path $license) { $commonArgs += @('--license-file', $license) }
     }
-    if (Test-Path $license) { $commonArgs += @('--license-file', $license) }
 
     $eapSave = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
