@@ -47,9 +47,11 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.0")
 
-    implementation("org.xerial:sqlite-jdbc:3.50.2.0")
-
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.1")
+    testImplementation(kotlin("test"))
+
+    implementation("org.xerial:sqlite-jdbc:3.50.2.0")
 }
 
 // The jlink runtime image used by packageMsi/runDistributable is derived from static
@@ -75,8 +77,7 @@ val desktopRuntimeModules = listOf(
 // tools/package-windows.ps1 can hand the folder to jpackage. The Compose plugin's jlink image
 // pipeline keeps dropping java.sql (its jdeps detection does not see sqlite-jdbc), so the portable
 // jpackage image is the reliable Windows artifact.
-val stageForJpackage by tasks.registering(Sync::class) {
-    group = "distribution"
+val stageForJpackage by tasks.registering(Sync::class) {    group = "distribution"
     description = "Collect desktop-1.0.jar and all runtime jars for jpackage"
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(tasks.named("jar"))
