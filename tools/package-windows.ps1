@@ -75,6 +75,15 @@ try {
         '--java-options', '-Dfile.encoding=UTF-8',
         '--dest', $outDir
     )
+    # Windows installer UX. The jpackage default is per-machine (ALLUSERS=2 -> Program Files,
+    # UAC elevation required). --win-per-user-install lets the installer offer the per-user
+    # scope (%LOCALAPPDATA%\Programs) with no elevation, and --win-shortcut-prompt/--win-dir-chooser
+    # surface the pages that let users pick scope, folder and shortcuts.
+    if ($Type -eq 'msi') {
+        $commonArgs += @('--win-menu', '--win-menu-group', 'Amateurfunk Training',
+            '--win-shortcut', '--win-shortcut-prompt', '--win-dir-chooser',
+            '--win-per-user-install')
+    }
     if (Test-Path $license) { $commonArgs += @('--license-file', $license) }
 
     $eapSave = $ErrorActionPreference
