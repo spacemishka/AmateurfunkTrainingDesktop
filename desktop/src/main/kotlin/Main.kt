@@ -1,9 +1,30 @@
 package com.spacemishka.app.amateurfunktraining
 
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowState
@@ -67,16 +88,72 @@ fun main() {
     // (see desktop/JdbcModuleAnchor.kt).
     com.spacemishka.app.amateurfunktraining.desktop.JdbcModuleAnchor.ensure()
     application {
-        val windowState = WindowState(width = 1024.dp, height = 768.dp)
+        // The training screens want the whole display, so the window opens full screen.
+        // F11, View ▸ Full Screen, or the hint in the corner switches between full screen and a
+        // decorated, maximized window.  A decorated AWT window never covers the taskbar, so full
+        // screen runs without window decorations - which means the window has to be recreated
+        // when the mode changes.
+        var fullScreen by remember { mutableStateOf(true) }
+        val windowState = remember { WindowState(size = DpSize(1280.dp, 900.dp)) }
         val root = ActivityRoot()
-        Window(
-            onCloseRequest = { exitApplication() },
-            state = windowState,
-            title = "Amateurfunk Training",
-        ) {
-            SyncWindowMetrics(windowState.size) {
-                DesktopPlatformProvider(context = DesktopComposition.context) {
-                    ActivityRootHost(root) { ThemedApp() }
+        key(fullScreen) {
+            Window(
+                onCloseRequest = { exitApplication() },
+                state = windowState,
+                title = "Amateurfunk Training",
+                undecorated = fullScreen,
+                alwaysOnTop = fullScreen,
+            ) {
+                // Compose Desktop has no fullscreen API, so full screen is an undecorated maximized
+                // frame; decorations cannot be toggled on a live frame, hence the window is recreated
+                // when the mode changes (key(fullScreen) above).
+                LaunchedEffect(fullScreen, window) {
+                    window.isAlwaysOnTop = fullScreen
+                    window.extendedState = java.awt.Frame.MAXIMIZED_BOTH
+                }
+                if (!fullScreen) {
+                    MenuBar {
+                        Menu("View") {
+                            CheckboxItem(
+                                "Full Screen",
+                                checked = fullScreen,
+                                enabled = true,
+                                onCheckedChange = { fullScreen = it },
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyUp && event.key == Key.F11) {
+                                fullScreen = !fullScreen
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                ) {
+                    SyncWindowMetrics(windowState.size) {
+                        DesktopPlatformProvider(context = DesktopComposition.context) {
+                            ActivityRootHost(root) { ThemedApp() }
+                        }
+                    }
+                    if (fullScreen) {
+                        Text(
+                            "F11 ▸ Fenstermodus",
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(12.dp)
+                                .background(
+                                    Color(0xCC0F172A),
+                                    RoundedCornerShape(6.dp),
+                                )
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            color = Color(0xFFF59E0B),
+                        )
+                    }
                 }
             }
         }
