@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+*/build/
+build-logs/
+
+# Kotlin / IDE
+.kotlin/
+.idea/
+*.iml
+.fleet/
+
+# Packaging output
+dist/
+
+# Local assistant/tooling state
+.pi/
+
+# Stray compiled artifacts
+*.class
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store
