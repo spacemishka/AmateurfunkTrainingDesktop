@@ -682,7 +682,7 @@ private fun SearchResultQuestionCard(
                     }
 
                     // Explanation Box
-                    if (q.explanation.isNotBlank()) {
+                    if (q.hasSubstantiveExplanation) {
                         ExplanationBox(
                             explanation = q.explanation,
                             visible = true

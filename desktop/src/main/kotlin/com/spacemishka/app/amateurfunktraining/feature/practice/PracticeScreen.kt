@@ -287,7 +287,8 @@ fun PracticeScreen(
 
                                         ExplanationBox(
                                             explanation = question.explanation,
-                                            visible = state.isAnswerConfirmed
+                                            visible = state.isAnswerConfirmed &&
+                                                question.hasSubstantiveExplanation
                                         )
 
                                         if (state.isAnswerConfirmed && state.currentTopic != null) {
@@ -428,7 +429,8 @@ fun PracticeScreen(
 
                                 ExplanationBox(
                                     explanation = question.explanation,
-                                    visible = state.isAnswerConfirmed
+                                    visible = state.isAnswerConfirmed &&
+                                        question.hasSubstantiveExplanation
                                 )
 
                                 if (state.isAnswerConfirmed && state.currentTopic != null) {

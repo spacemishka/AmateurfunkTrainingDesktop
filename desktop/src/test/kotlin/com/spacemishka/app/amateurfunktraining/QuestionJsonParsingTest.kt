@@ -64,4 +64,30 @@ class QuestionJsonParsingTest {
         assertTrue("Betrieb must have at least 5 questions", (categoryCounts[Category.BETRIEB] ?: 0) >= 5)
         assertTrue("Vorschriften must have at least 5 questions", (categoryCounts[Category.VORSCHRIFTEN] ?: 0) >= 5)
     }
+
+    /**
+     * Der Katalog ist vollstaendig erklaert: keine Platzhalter mehr, jede Frage hat eine
+     * substanzielle Erklaerung. Entspricht dem Android-Test gleichen Namens.
+     */
+    @Test
+    fun testEveryQuestionHasSubstantiveExplanation() {
+        val assetFile = File("src/main/assets/questions_klasse_e.json")
+        val dtoList = json.decodeFromString<List<QuestionDto>>(assetFile.readText())
+
+        val placeholders = dtoList.filter {
+            it.erklaerung.startsWith("Offizielle BNetzA-Prüfungsfrage")
+        }
+        assertTrue(
+            "Catalog must not contain placeholder explanations, found ${placeholders.size} " +
+                "(ids: ${placeholders.take(5).joinToString { it.id }})",
+            placeholders.isEmpty()
+        )
+
+        val ohneErklaerung = dtoList.filter { !it.toDomain().hasSubstantiveExplanation }
+        assertTrue(
+            "Every question must have a substantive explanation, missing ${ohneErklaerung.size} " +
+                "(ids: ${ohneErklaerung.take(5).joinToString { it.id }})",
+            ohneErklaerung.isEmpty()
+        )
+    }
 }
