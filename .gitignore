@@ -16,6 +16,10 @@ dist/
 # Local assistant/tooling state
 .pi/
 
+# Agent context ledger — bleibt lokal, gehoert nicht ins oeffentliche Repo
+memory-bank/
+MEMORY-BANK.md
+
 # Stray compiled artifacts
 *.class
 

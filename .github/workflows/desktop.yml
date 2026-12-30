@@ -87,6 +87,10 @@ jobs:
       - name: Install packaging tools
         run: sudo apt-get update && sudo apt-get install -y dpkg rpm
 
+      # gradlew und die Skripte liegen im Repo ohne Exec-Bit (Windows-Checkout) -> setzen
+      - name: Make wrapper executable
+        run: chmod +x gradlew tools/*.sh
+
       - name: Compile + tests
         run: ./gradlew :desktop:build --console=plain
 
