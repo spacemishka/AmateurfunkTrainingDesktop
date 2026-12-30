@@ -40,6 +40,16 @@ class SQLiteCursor(
     }
     private val indexByName: Map<String, Int> =
         columns.withIndex().associate { (index, name) -> name to index }
+
+    // sqlite-jdbc result sets are forward-only, so Android's random-access cursor semantics
+    // (moveToFirst, getCount, moveToPosition, moveToPrevious) cannot be delegated to
+    // ResultSet.absolute/last/relative. The rows are buffered once, like an Android CursorWindow.
+    private val rows: List<Array<Any?>> = buildList {
+        while (resultSet.next()) {
+            add(Array(columns.size) { i -> resultSet.getObject(i + 1) })
+        }
+    }
+
     private var position: Int = -1
     private var closedFlag: Boolean = false
 
@@ -47,70 +57,61 @@ class SQLiteCursor(
         if (closedFlag) throw IllegalStateException("Cursor is closed.")
     }
 
-    private fun moveTo(index: Int): Boolean = try {
+    private fun value(column: Int): Any? {
         ensureOpen()
-        val ok = resultSet.absolute(index)
-        position = if (ok) index - 1 else -1
-        ok
-    } catch (e: Exception) {
-        false
+        if (position < 0 || position >= rows.size) {
+            throw IndexOutOfBoundsException("Cursor is not positioned on a row ($position).")
+        }
+        return rows[position][column]
     }
 
-    override fun getCount(): Int = try {
+    override fun getCount(): Int = rows.size
+
+    override fun moveToFirst(): Boolean {
         ensureOpen()
-        val current = resultSet.row
-        resultSet.last()
-        val count = resultSet.row
-        if (current > 0) resultSet.absolute(current) else resultSet.beforeFirst()
-        count
-    } catch (e: Exception) {
-        0
+        if (rows.isEmpty()) return false
+        position = 0
+        return true
     }
 
-    override fun moveToFirst(): Boolean = moveTo(1)
-    override fun moveToLast(): Boolean = moveTo(Int.MAX_VALUE / 2)
-    override fun moveToPosition(position: Int): Boolean = moveTo(position + 1)
-
-    override fun moveToNext(): Boolean = try {
+    override fun moveToLast(): Boolean {
         ensureOpen()
-        val ok = resultSet.next()
-        position = if (ok) position + 1 else -1
-        ok
-    } catch (e: Exception) {
-        false
+        if (rows.isEmpty()) return false
+        position = rows.size - 1
+        return true
     }
 
-    override fun moveToPrevious(): Boolean = try {
+    override fun moveToPosition(position: Int): Boolean {
         ensureOpen()
-        val ok = resultSet.previous()
-        position = if (ok) position - 1 else -1
-        ok
-    } catch (e: Exception) {
-        false
+        if (position < -1 || position > rows.size) return false
+        this.position = position
+        return position in 0 until rows.size
+    }
+
+    override fun moveToNext(): Boolean {
+        ensureOpen()
+        if (position + 1 >= rows.size) {
+            position = rows.size
+            return false
+        }
+        position++
+        return true
+    }
+
+    override fun moveToPrevious(): Boolean {
+        ensureOpen()
+        if (position - 1 < 0) {
+            position = -1
+            return false
+        }
+        position--
+        return true
     }
 
     override fun isFirst(): Boolean = position == 0
-    override fun isLast(): Boolean = try {
-        ensureOpen()
-        val at = resultSet.row
-        at > 0 && !resultSet.relative(1)
-    } catch (e: Exception) {
-        false
-    }
-
-    override fun isBeforeFirst(): Boolean = try {
-        ensureOpen()
-        resultSet.row == 0
-    } catch (e: Exception) {
-        true
-    }
-
-    override fun isAfterLast(): Boolean = try {
-        ensureOpen()
-        resultSet.isAfterLast
-    } catch (e: Exception) {
-        true
-    }
+    override fun isLast(): Boolean = position == rows.size - 1
+    override fun isBeforeFirst(): Boolean = position < 0
+    override fun isAfterLast(): Boolean = position >= rows.size
 
     override fun getColumnIndex(columnName: String): Int = indexByName[columnName] ?: -1
 
@@ -123,13 +124,12 @@ class SQLiteCursor(
 
     override fun getColumnNames(): Array<String> = columns
 
-    override fun isNull(column: Int): Boolean = resultSet.getObject(column + 1) == null
+    override fun isNull(column: Int): Boolean = value(column) == null
 
-    override fun getString(column: Int): String =
-        resultSet.getObject(column + 1)?.toString() ?: ""
+    override fun getString(column: Int): String = value(column)?.toString() ?: ""
 
     override fun getInt(column: Int): Int {
-        val value = resultSet.getObject(column + 1) ?: return 0
+        val value = value(column) ?: return 0
         return when (value) {
             is Number -> value.toInt()
             is Boolean -> if (value) 1 else 0
@@ -138,7 +138,7 @@ class SQLiteCursor(
     }
 
     override fun getLong(column: Int): Long {
-        val value = resultSet.getObject(column + 1) ?: return 0L
+        val value = value(column) ?: return 0L
         return when (value) {
             is Number -> value.toLong()
             is Boolean -> if (value) 1L else 0L
@@ -150,7 +150,7 @@ class SQLiteCursor(
     override fun getFloat(column: Int): Float = getDouble(column).toFloat()
 
     override fun getDouble(column: Int): Double {
-        val value = resultSet.getObject(column + 1) ?: return 0.0
+        val value = value(column) ?: return 0.0
         return when (value) {
             is Number -> value.toDouble()
             else -> value.toString().toDoubleOrNull() ?: 0.0

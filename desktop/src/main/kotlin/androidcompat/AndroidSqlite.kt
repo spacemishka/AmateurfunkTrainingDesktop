@@ -108,8 +108,11 @@ class SQLiteDatabase internal constructor(internal val connection: Connection) {
 
     fun beginTransaction() {
         if (transactionDepth == 0) {
+            // sqlite-jdbc starts its transaction as soon as auto-commit is turned off, so an
+            // explicit BEGIN afterwards fails with
+            // "cannot start a transaction within a transaction" and aborts every schema creation
+            // and write batch that the copied repository code wraps in a transaction.
             connection.autoCommit = false
-            connection.createStatement().use { it.execute("BEGIN") }
             markedSuccessful = false
         } else {
             currentSavepoint = "sp_${++savepointCounter}"
@@ -178,9 +181,6 @@ class SQLiteDatabase internal constructor(internal val connection: Connection) {
         const val CONFLICT_FAIL = 3
         const val CONFLICT_IGNORE = 4
         const val CONFLICT_REPLACE = 5
-        private const val ResultSet_TYPE_SCROLL_INSENSITIVE =
-            java.sql.ResultSet.TYPE_SCROLL_INSENSITIVE
-        private const val ResultSet_CONCUR_READ_ONLY = java.sql.ResultSet.CONCUR_READ_ONLY
     }
 }
 
@@ -205,12 +205,19 @@ abstract class SQLiteOpenHelper(
         val newConnection = DriverManager.getConnection("jdbc:sqlite:${file.absolutePath}")
         newConnection.autoCommit = true
         newConnection.createStatement().use { it.execute("PRAGMA foreign_keys = ON") }
-        connection = newConnection
         if (!initialized) {
-            initialized = true
-            onConfigure(SQLiteDatabase(newConnection))
-            onCreate(SQLiteDatabase(newConnection))
+            try {
+                onConfigure(SQLiteDatabase(newConnection))
+                onCreate(SQLiteDatabase(newConnection))
+                initialized = true
+            } catch (e: Exception) {
+                // A half-built database must not be cached: every later query would fail with
+                // "no such table" while the real cause (this failure) stays invisible.
+                runCatching { newConnection.close() }
+                throw e
+            }
         }
+        connection = newConnection
         return SQLiteDatabase(newConnection)
     }
 

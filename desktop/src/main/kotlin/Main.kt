@@ -3,6 +3,7 @@ package com.spacemishka.app.amateurfunktraining
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
@@ -94,6 +95,16 @@ fun main() {
         // screen runs without window decorations - which means the window has to be recreated
         // when the mode changes.
         var fullScreen by remember { mutableStateOf(true) }
+        // Both the AWT frame listener and the Compose preview can see the same physical key press,
+        // so debounce to keep one F11 press to exactly one mode change.
+        var lastToggle by remember { mutableStateOf(0L) }
+        val toggleFullScreen = {
+            val now = System.nanoTime()
+            if (now - lastToggle > 400_000_000L) {
+                lastToggle = now
+                fullScreen = !fullScreen
+            }
+        }
         val windowState = remember { WindowState(size = DpSize(1280.dp, 900.dp)) }
         val root = ActivityRoot()
         key(fullScreen) {
@@ -111,6 +122,32 @@ fun main() {
                     window.isAlwaysOnTop = fullScreen
                     window.extendedState = java.awt.Frame.MAXIMIZED_BOTH
                 }
+                // Window-level fallback: an undecorated frame does not always route keys through the
+                // Compose focus chain, so the AWT frame listens for F11 itself.
+                DisposableEffect(window) {
+                    // Global dispatcher: a heavyweight Compose canvas consumes key events, so neither
+                    // the frame listener nor the Compose preview reliably sees F11.
+                    val kfm = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                    val dispatcher = java.awt.KeyEventDispatcher { e ->
+                        if (e.id == java.awt.event.KeyEvent.KEY_PRESSED && e.keyCode == java.awt.event.KeyEvent.VK_F11) {
+                            e.consume()
+                            toggleFullScreen()
+                        }
+                        false
+                    }
+                    kfm.addKeyEventDispatcher(dispatcher)
+                    onDispose { kfm.removeKeyEventDispatcher(dispatcher) }
+                    val listener = object : java.awt.event.KeyAdapter() {
+                        override fun keyPressed(e: java.awt.event.KeyEvent) {
+                            if (e.keyCode == java.awt.event.KeyEvent.VK_F11) {
+                                e.consume()
+                                toggleFullScreen()
+                            }
+                        }
+                    }
+                    window.addKeyListener(listener)
+                    onDispose { window.removeKeyListener(listener) }
+                }
                 if (!fullScreen) {
                     MenuBar {
                         Menu("View") {
@@ -127,8 +164,8 @@ fun main() {
                     modifier = Modifier
                         .fillMaxSize()
                         .onPreviewKeyEvent { event ->
-                            if (event.type == KeyEventType.KeyUp && event.key == Key.F11) {
-                                fullScreen = !fullScreen
+                            if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {
+                                toggleFullScreen()
                                 true
                             } else {
                                 false
