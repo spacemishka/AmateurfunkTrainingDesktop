@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,16 @@ fun QuestionImageView(
     }
 
     if (bitmap != null) {
+        // Hohe Grafiken (z. B. NI103, Kabeldaempfungsdiagramm) nicht auf 260 dp stauchen —
+        // sonst sind Schaltung bzw. Achsenbeschriftung unlesbar. Sie laufen ueber die volle
+        // Breite im Originalverhaeltnis; der umgebende Bereich ist scrollbar.
+        val aspect = if (bitmap.width > 0) {
+            bitmap.height.toFloat() / bitmap.width.toFloat()
+        } else {
+            1f
+        }
+        val isTallImage = QuestionImageLayout.isTallImage(bitmap.width, bitmap.height)
+
         Surface(
             modifier = modifier
                 .fillMaxWidth()
@@ -63,7 +74,13 @@ fun QuestionImageView(
                     contentDescription = "Schaltskizze oder Abbildung zur Prüfungsfrage $questionId",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 90.dp, max = 260.dp),
+                        .then(
+                            if (isTallImage) {
+                                Modifier.aspectRatio(1f / aspect)
+                            } else {
+                                Modifier.heightIn(min = 90.dp, max = 260.dp)
+                            }
+                        ),
                     contentScale = ContentScale.Fit
                 )
             }
