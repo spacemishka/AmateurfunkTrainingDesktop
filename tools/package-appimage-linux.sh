@@ -32,4 +32,14 @@ common=(
 
 jpackage "${common[@]}"
 tar -czf "dist/AmateurfunkTraining-${VERSION}-linux-x64-portable.tar.gz" -C dist "Amateurfunk Training"
-ls -la "dist/Amateurfunk Training/Amateurfunk Training" "dist/AmateurfunkTraining-${VERSION}-linux-x64-portable.tar.gz"
+
+# jpackage legt das Startprogramm auf Linux unter bin/ ab (Windows: direkt im App-Ordner).
+# Vorher stand hier der Windows-Pfad -> Schritt brach mit "No such file or directory" ab (Exit 2),
+# obwohl tar.gz und deb/rpm gebaut waren.
+BIN="dist/Amateurfunk Training/bin/Amateurfunk Training"
+if [ ! -x "$BIN" ]; then
+  echo "Startprogramm nicht gefunden: $BIN" >&2
+  ls -la "dist/Amateurfunk Training" >&2 || true
+  exit 1
+fi
+ls -la "$BIN" "dist/AmateurfunkTraining-${VERSION}-linux-x64-portable.tar.gz"
