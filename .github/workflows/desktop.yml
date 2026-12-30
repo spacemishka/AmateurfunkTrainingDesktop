@@ -127,7 +127,9 @@ jobs:
   release:
     name: GitHub Release
     needs: [windows, linux]
-    if: startsWith(github.ref, 'refs/tags/')
+    # Release auch dann, wenn nur die Linux-Pakete scheitern: Windows-MSI + portables ZIP
+    # sind das Hauptpaket. (Beide Jobs laufen trotzdem, damit Fehler sichtbar bleiben.)
+    if: startsWith(github.ref, 'refs/tags/') && needs.windows.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write

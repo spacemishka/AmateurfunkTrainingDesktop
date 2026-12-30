@@ -26,7 +26,9 @@ common=(
   --java-options "-Dfile.encoding=UTF-8"
   --dest dist
 )
-[[ -f LICENSE.md ]] && common+=(--license-file LICENSE.md)
+# --license-file ist nur fuer Installer (deb/rpm/msi) erlaubt: jpackage bricht bei
+# --type app-image mit "Option [--license-file] is not valid with type [app-image]" ab.
+# (Windows-Skript macht dieselbe Unterscheidung.)
 
 jpackage "${common[@]}"
 tar -czf "dist/AmateurfunkTraining-${VERSION}-linux-x64-portable.tar.gz" -C dist "Amateurfunk Training"
